@@ -15,6 +15,7 @@ HUMAN_TEXT = (FIXTURES_DIR / "human_casual.txt").read_text().strip()
 #   linguistic : AI=0.6012  human=0.2714
 
 
+@pytest.mark.slow
 def test_ensemble_weighted_average_orders_ai_above_human():
     ensemble = EnsembleSignal()
     try:

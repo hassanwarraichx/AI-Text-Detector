@@ -21,6 +21,7 @@ AI_TEXT = (
 )
 
 
+@pytest.mark.slow
 def test_classifier_scores_ai_above_human():
     classifier = ClassifierSignal()
     try:

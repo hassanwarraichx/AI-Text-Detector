@@ -41,3 +41,15 @@ class DetectResponse(BaseModel):
     confidence_label: str
     segments: list[SegmentScore]
     input_length_chars: int = Field(ge=0)
+
+
+class JobCreatedResponse(BaseModel):
+    job_id: str
+    status: str  # always "pending" — the job hasn't started yet
+
+
+class JobStatusResponse(BaseModel):
+    job_id: str
+    status: str  # one of: pending, running, completed, failed
+    result: DetectResponse | None = None
+    error: str | None = None

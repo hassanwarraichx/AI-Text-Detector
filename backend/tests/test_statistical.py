@@ -14,6 +14,7 @@ CLASSIFIER_AI_SCORE = 0.99998
 CLASSIFIER_HUMAN_SCORE = 0.43758
 
 
+@pytest.mark.slow
 def test_statistical_signal_orders_ai_above_human():
     signal = StatisticalSignal()
     try:

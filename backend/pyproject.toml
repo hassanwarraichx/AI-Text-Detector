@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+markers = [
+    "slow: tests that load real ML models and run actual inference (full suite only)",
+]
