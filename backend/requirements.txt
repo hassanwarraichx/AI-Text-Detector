@@ -1,0 +1,13 @@
+fastapi==0.141.1
+uvicorn==0.52.1
+pydantic-settings==2.15.0
+httpx2==2.9.1
+pytest==9.1.1
+
+# ML inference. transformers==4.48.2 matches the version desklib/ai-text-detector-v1.01
+# was saved with (see its config.json). torch==2.5.1 is verified compatible with it.
+# NOTE: the default `pip install torch` pulls the CUDA-enabled wheel. For lean
+# CPU-only free-tier hosting you can instead install the CPU wheel:
+#   pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1
+transformers==4.48.2
