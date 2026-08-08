@@ -23,7 +23,13 @@ class SegmentScore(BaseModel):
     start_index: int = Field(ge=0)
     end_index: int = Field(ge=0)
     text: str
+    # ai_probability is the Phase 3d ensemble's weighted output (classifier
+    # 0.5, statistical 0.3, linguistic 0.2), not a single signal.
     ai_probability: float = Field(ge=0.0, le=1.0)
+    # Per-signal raw scores for this segment, keyed by signal name:
+    # {"classifier": float, "statistical": float, "linguistic": float}.
+    # Kept separate from ai_probability so callers can see the vote breakdown.
+    signal_breakdown: dict[str, float]
 
 
 class DetectResponse(BaseModel):
