@@ -1,0 +1,5 @@
+TODO(placeholder): replace this whole file with the real human-written paragraph
+when you have it. The dataset build script skips this file until the marker
+below is gone, so the placeholder text never ends up in adversarial_cases.jsonl.
+
+REPLACE_WITH_REAL_CONTENT
