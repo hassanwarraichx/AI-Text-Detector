@@ -34,6 +34,7 @@ BACKEND_DIR = REPO_ROOT / "backend"
 sys.path.insert(0, str(BACKEND_DIR))
 os.environ.setdefault("MODEL_CACHE_DIR", str(BACKEND_DIR / "model_cache"))
 
+from app.detection.calibration import calibrate
 from app.detection.ensemble import ensemble  # noqa: E402
 from app.preprocessing.chunking import chunk_text  # noqa: E402
 from app.preprocessing.cleaning import clean_text  # noqa: E402
@@ -94,6 +95,26 @@ def load_rows(path: Path) -> list[dict]:
         return [json.loads(line) for line in fh]
 
 
+def repeated_line_stats(text: str) -> tuple[int, int]:
+    """(max times a single line repeats, number of non-blank lines)."""
+    from collections import Counter
+    lines = [ln.strip().casefold() for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return 0, 0
+    return max(Counter(lines).values()), len(lines)
+
+
+def is_degenerate_loop(text: str) -> bool:
+    """True for generation-meltdown artifacts (e.g. a line repeated 24x).
+
+    This is the same check that flagged the Phase 5d "A Deformed Angel" row:
+    a single line appearing 3+ times in a text with 5+ lines. It is applied
+    to AI rows only — human poetry legitimately repeats lines (refrains).
+    """
+    repeat, n_lines = repeated_line_stats(text)
+    return n_lines >= 5 and repeat >= 3
+
+
 def load_checkpoint(checkpoint_path: Path) -> dict[str, dict]:
     """Index existing checkpoint records by row_id.
 
@@ -146,7 +167,9 @@ def score_example(text: str):
     return aggregate, breakdown, signal_timing
 
 
-def make_record(row: dict, rid: str, started: float) -> dict:
+def make_record(
+    row: dict, rid: str, started: float, *, calibrate_scores: bool = False
+) -> dict:
     try:
         aggregate, breakdown, signal_timing = score_example(row["text"])
         error = None
@@ -155,39 +178,59 @@ def make_record(row: dict, rid: str, started: float) -> dict:
         error = f"{type(exc).__name__}: {exc}"
 
     signal_timing["total"] = time.perf_counter() - started
-    return {
+    record = {
         "row_id": rid,
         "text": row["text"][:_TEXT_PREVIEW_CHARS],
         "true_label": row["label"],
-        "predicted_probability": aggregate,
         "source_model": row["source_model"],
         "domain": row["domain"],
         "signal_breakdown": breakdown,
         "timing_seconds": signal_timing,
         "error": error,
     }
+    if calibrate_scores and aggregate is not None:
+        # Same final step as /detect: the raw mean aggregate is run through the
+        # Phase 5c isotonic calibrator. The raw value is kept alongside so the
+        # before/after effect stays inspectable and metrics can be recomputed
+        # either way. Phase 5b/5c runs keep the default (raw only) behavior.
+        record["raw_predicted_probability"] = aggregate
+        record["predicted_probability"] = calibrate(aggregate)
+    else:
+        record["predicted_probability"] = aggregate
+    return record
 
 
 def run_scoring_batch(
     *,
-    dataset_path: Path,
+    dataset_path: Path | None = None,
     sample_size: int,
     seed: int,
     checkpoint_path: Path,
     out_prefix: str = "run",
+    calibrate_scores: bool = False,
+    sample: list[dict] | None = None,
 ) -> Path:
     """Stratified sample + score + checkpoint + write a run file.
 
     Draws ``sample_size`` rows from ``dataset_path`` (seeded stratified draw,
-    see ``stratify``), scores each through the real /detect pipeline, appends
-    progress to ``checkpoint_path`` every CHECKPOINT_EVERY records, and writes
-    the final ordered results to ``RESULTS_DIR / f"{out_prefix}_YYYYMMDD_HHMM.jsonl"``.
-    Returns the written run file path.
+    see ``stratify``) — unless a pre-built ``sample`` is passed, in which case
+    those exact rows are scored instead. Scores each row through the real
+    /detect pipeline (optionally including the Phase 5c ``calibrate`` step
+    when ``calibrate_scores`` is set), appends progress to ``checkpoint_path``
+    every CHECKPOINT_EVERY records, and writes the final ordered results to
+    ``RESULTS_DIR / f"{out_prefix}_YYYYMMDD_HHMM.jsonl"``. Returns the written
+    run file path.
     """
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    rows = load_rows(dataset_path)
-    sample = stratify(rows, sample_size, seed)
+    if sample is None:
+        assert dataset_path is not None, "dataset_path required when sample is None"
+        rows = load_rows(dataset_path)
+        sample = stratify(rows, sample_size, seed)
+    else:
+        sample = list(sample)
+        sample_size = len(sample)
+
     checkpoint = load_checkpoint(checkpoint_path)
     to_score = [r for r in sample if row_id(r) not in checkpoint]
     print(
@@ -213,7 +256,9 @@ def run_scoring_batch(
         if rid in checkpoint:
             record = checkpoint[rid]
         else:
-            record = make_record(row, rid, time.perf_counter())
+            record = make_record(
+                row, rid, time.perf_counter(), calibrate_scores=calibrate_scores
+            )
             pending_checkpoint.append(record)
             if len(pending_checkpoint) >= CHECKPOINT_EVERY:
                 append_checkpoint(pending_checkpoint, checkpoint_path)
