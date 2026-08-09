@@ -117,3 +117,58 @@ backend/.venv/bin/python eval/inspect_errors.py         # worst confident errors
 - `eval/results/` is gitignored: the run files and checkpoint contain text.
   The distilled metric summary (no raw text) is deliberately NOT ignored, so
   a `METRICS` file can be committed later for the portfolio writeup.
+
+## Phase 5c: calibration (fit + validate)
+
+Phase 5b measured that the ensemble's raw weighted average is *not* a
+probability (over-predicts AI below ~0.5, under-predicts above ~0.5). Phase
+5c fits an **isotonic regression** (raw score → calibrated P(AI),
+`out_of_bounds="clip"`) on the Phase 5b 300-example run and validates it on a
+**fresh** 200-example batch from `validation.jsonl` — rows the fit never saw.
+
+```bash
+# 1. Fit the calibrator on the 300-row calibration run.
+#    Writes eval/results/calibrator.pkl (eval-internal), and the committed
+#    lookup table backend/app/detection/calibration_points.json (runtime).
+backend/.venv/bin/python eval/fit_calibration.py
+
+# 2. Score a NEW 200-example stratified sample from validation.jsonl
+#    (separate checkpoint, resumable, ~35 min — pipeline imports the app).
+backend/.venv/bin/python eval/score_validation.py
+
+# 3. Validate the calibration on that held-out data (before/after tables,
+#    P/R/F1/AUC, ECE-based overfitting check).
+backend/.venv/bin/python eval/evaluate_calibration.py
+```
+
+- **`fit_calibration.py`** also prints the raw ensemble scores at which the
+  *calibrated* probability crosses 0.4 and 0.7 (the low/moderate and
+  moderate/high boundaries). For the 300-run fit those were raw ≈ 0.47 and
+  raw ≈ 0.50 — i.e. the calibrated "moderate" band is very narrow, because
+  the real data transitions sharply around raw 0.5. The API thresholds the
+  **calibrated** value at 0.4/0.7 (constants in `routes.py`); the raw
+  crossings are the inverted mapping for reference.
+- **Portable format:** the isotonic fit is exported as its fitted threshold
+  points (`X_thresholds_`, `y_thresholds_`) into a JSON lookup table that
+  `app.detection.calibration.calibrate` interpolates at runtime (verified
+  identical to sklearn's `predict` to 1e-16). The pickle stays internal to
+  `eval/` — production never loads it.
+- **Only the aggregate is calibrated.** Per-segment `ai_probability` in the
+  API stays raw; the calibrator was fit and validated on aggregate scores.
+
+### Phase 5c measured results (run_20260809_0641 fit, validation_run_20260809_0731)
+
+- Fit (300 rows): isotonic mapping is steep — calibrated P(AI) jumps from
+  ~0.22 at raw 0.45 to ~0.75 at raw 0.55; the raw scores corresponding to
+  calibrated 0.4 and 0.7 are ~0.47 and ~0.50. The calibrated "moderate" band
+  (0.4–0.7) is therefore very narrow in raw terms.
+- Validation (200 fresh rows): mean-abs calibration error **0.209 (raw) →
+  0.054 (calibrated)**, a 3.9x reduction. The large bins are well-calibrated
+  ([0,0.1) 83 rows: pred 0.021 vs actual 3.6%; [0.9,1] 98 rows: pred 0.993 vs
+  actual 94.9%). Mid bins have few rows and are noisy (e.g. 6 rows in the
+  calibrated [0.5,0.6) bin: pred 0.507 vs actual 16.7%) — the small-sample
+  calibration is least trustworthy exactly where the fit had few examples.
+- Classification at calibrated threshold 0.5 on validation: P 0.882, R 0.970,
+  F1 0.924, acc 0.920, FPR 13%, FNR 3% (raw 0.5 reference: F1 0.941).
+- ROC-AUC: raw 0.9886 vs calibrated 0.9845 (≈ unchanged; plateau ties shift
+  it slightly).

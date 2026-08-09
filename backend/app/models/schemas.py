@@ -23,8 +23,11 @@ class SegmentScore(BaseModel):
     start_index: int = Field(ge=0)
     end_index: int = Field(ge=0)
     text: str
-    # ai_probability is the Phase 3d ensemble's weighted output (classifier
-    # 0.5, statistical 0.3, linguistic 0.2), not a single signal.
+    # ai_probability is the RAW Phase 3d ensemble weighted output (classifier
+    # 0.5, statistical 0.3, linguistic 0.2) for this segment — NOT calibrated.
+    # Only the aggregate_ai_probability in DetectResponse is calibrated
+    # (Phase 5c); per-segment values stay raw because the calibrator was fit
+    # and validated on aggregate scores.
     ai_probability: float = Field(ge=0.0, le=1.0)
     # Per-signal raw scores for this segment, keyed by signal name:
     # {"classifier": float, "statistical": float, "linguistic": float}.
@@ -33,7 +36,10 @@ class SegmentScore(BaseModel):
 
 
 class DetectResponse(BaseModel):
-    # Confidence-label thresholds (documented decision):
+    # Confidence-label thresholds (Phase 5c: now CALIBRATED, not placeholders).
+    # aggregate_ai_probability is the isotonic-calibrated P(AI) (fit on 300
+    # stratified calibration examples, validated on 200 held-out examples; see
+    # README.md), so these bands are actual probability bands:
     #   low       p <  0.4
     #   moderate  0.4 <= p <= 0.7
     #   high      p >  0.7

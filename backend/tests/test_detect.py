@@ -118,7 +118,12 @@ def test_detect_short_single_sentence_returns_one_segment():
     assert segment["start_index"] == 0
     assert segment["end_index"] == len(clean_text(text))
     assert segment["text"] == clean_text(text)
-    assert status["result"]["aggregate_ai_probability"] == segment["ai_probability"]
+    # The aggregate is the single segment's raw ensemble score run through the
+    # Phase 5c isotonic calibrator (segments themselves stay raw).
+    from app.detection.calibration import calibrate
+    assert status["result"]["aggregate_ai_probability"] == calibrate(
+        segment["ai_probability"]
+    )
 
 
 @pytest.mark.slow

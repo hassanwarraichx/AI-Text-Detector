@@ -4,6 +4,7 @@ import time
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 
 from app.core.jobs import job_store
+from app.detection.calibration import calibrate
 from app.detection.ensemble import EnsembleSignal
 from app.models.schemas import (
     DetectRequest,
@@ -69,11 +70,17 @@ def _run_detection(job_id: str, text: str) -> None:
             if segments
             else 0.0
         )
+        # Phase 5c: the ensemble's weighted average is not a probability
+        # (Phase 5b measured it mis-calibrated at both ends of the scale), so
+        # map it through the fitted isotonic calibrator. Only the aggregate is
+        # calibrated; per-segment ai_probability stays the raw ensemble output
+        # (the calibrator was fit and validated on aggregate scores).
+        calibrated = calibrate(aggregate)
 
         total_seconds = time.perf_counter() - started
         logger.info(
             "detect job %s: %d chunks in %.2fs total (classifier=%.2fs "
-            "statistical=%.2fs linguistic=%.2fs; aggregate=%.4f)",
+            "statistical=%.2fs linguistic=%.2fs; raw=%.4f calibrated=%.4f)",
             job_id,
             len(segments),
             total_seconds,
@@ -81,14 +88,15 @@ def _run_detection(job_id: str, text: str) -> None:
             signal_timing["statistical"],
             signal_timing["linguistic"],
             aggregate,
+            calibrated,
         )
 
         job_store.update(
             job_id,
             status="completed",
             result=DetectResponse(
-                aggregate_ai_probability=aggregate,
-                confidence_label=_confidence_label(aggregate),
+                aggregate_ai_probability=calibrated,
+                confidence_label=_confidence_label(calibrated),
                 segments=segments,
                 input_length_chars=len(text),
             ),

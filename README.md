@@ -114,6 +114,32 @@ curl http://127.0.0.1:8000/detect/<job_id>
 > survive a server restart and do not work across processes or worker
 > replicas. This is an explicit, accepted limitation of the current design.
 
+> **Confidence labels & calibration (Phase 5c):** `aggregate_ai_probability`
+> and `confidence_label` are now **calibrated**, not placeholders. The raw
+> ensemble weighted average (which Phase 5b measured to over-predict AI below
+> ~0.5 and under-predict above ~0.5) is passed through an isotonic-regression
+> calibrator — `app/detection/calibration.py`, fit by `eval/fit_calibration.py`
+> on a stratified 300-example calibration batch and validated on a held-out
+> 200-example batch — so the reported probability is an honest P(text is AI).
+> The confidence bands are real, calibrated values:
+>
+> | label    | calibrated P(AI) |
+> | -------- | ---------------- |
+> | low      | < 0.4            |
+> | moderate | 0.4 – 0.7        |
+> | high     | > 0.7            |
+>
+> Measured on the held-out validation batch (calibrated threshold 0.5):
+> accuracy **0.92**, F1 **0.924**, ROC-AUC **0.985** (raw 0.989; ROC-AUC is
+> ~unchanged by calibration — the isotonic map is monotone and preserves
+> ranking up to plateau ties). Calibration cut the mean-absolute calibration
+> error on validation from 0.209 (raw) to 0.054 (calibrated), a 3.9x
+> improvement on data the fit never saw. Honest scope: the calibrator is fit
+> on 300 examples and validated on a fresh 200 — real validation of this
+> detector's calibration, but a small sample, not a full-dataset fit.
+> Per-segment `ai_probability` is intentionally left as the raw ensemble
+> output (the calibrator was fit and validated on aggregate scores).
+
 ## Run tests
 
 ```bash

@@ -23,7 +23,6 @@ Usage:
 """
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -33,60 +32,15 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-HERE = Path(__file__).resolve().parent
-RESULTS_DIR = HERE / "results"
+from eval_common import (
+    calibration_table,
+    latest_run_file,
+    load_rows,
+    resolve_run_file,
+)
 
 POSITIVE_LABEL = "ai"
 DEFAULT_THRESHOLD = 0.5
-
-
-def latest_run_file() -> Path:
-    runs = sorted(RESULTS_DIR.glob("run_*.jsonl"))
-    if not runs:
-        raise SystemExit(f"no run_*.jsonl files in {RESULTS_DIR}")
-    return runs[-1]
-
-
-def resolve_run_file(name: Path) -> Path:
-    """Resolve --file against eval/results/ (accept bare filenames)."""
-    if name.is_absolute() or name.exists():
-        return name
-    return RESULTS_DIR / name
-
-
-def load_rows(path: Path) -> list[dict]:
-    with open(path, encoding="utf-8") as fh:
-        return [json.loads(line) for line in fh]
-
-
-def calibration_table(y_true, y_score):
-    """Bin predicted probabilities 0-0.1 ... 0.9-1.0.
-
-    Returns list of dicts: bin range label, count, mean predicted, fraction
-    of rows that are actually AI (the calibration target).
-    """
-    edges = np.linspace(0.0, 1.0, 11)
-    rows = []
-    for lo, hi in zip(edges[:-1], edges[1:]):
-        if hi == 1.0:
-            mask = y_score >= lo
-        else:
-            mask = (y_score >= lo) & (y_score < hi)
-        n = int(mask.sum())
-        if n:
-            mean_pred = float(np.mean(y_score[mask]))
-            frac_true = float(np.mean(y_true[mask]))
-        else:
-            mean_pred = frac_true = float("nan")
-        rows.append(
-            {
-                "bin": f"[{lo:.1f},{hi:.1f})" if hi < 1.0 else f"[{lo:.1f},{hi:.1f}]",
-                "count": n,
-                "mean_pred": mean_pred,
-                "frac_true": frac_true,
-            }
-        )
-    return rows
 
 
 def error_breakdown(rows, threshold):
