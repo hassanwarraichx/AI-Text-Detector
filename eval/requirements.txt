@@ -1,2 +1,6 @@
 datasets==5.0.1
 pandas==3.0.5
+# Phase 5b: metrics (compute_metrics.py). 1.6.1 is verified against Python
+# 3.12.3 + numpy 2.5.1 (the versions in backend/.venv, which runs the eval
+# scripts because the pipeline imports the torch-based app package).
+scikit-learn==1.6.1

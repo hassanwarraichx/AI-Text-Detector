@@ -6,6 +6,13 @@
 # Local HF model cache (downloaded weights, do not commit)
 model_cache/
 
+# Phase 5b evaluation artifacts: raw per-example results and the
+# append-only checkpoint contain sampled texts and are large/reproducible.
+# NOTE: the distilled summary METRICS (compute_metrics.py output, no raw
+# text) are NOT covered by this rule — committing those later for the
+# portfolio writeup is a deliberate, separate choice.
+eval/results/
+
 # Python
 __pycache__/
 *.py[cod]

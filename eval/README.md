@@ -85,3 +85,35 @@ Re-running `build_dataset.py` reuses the cached download and reproduces the
 same splits. `human_smooth.txt` is a placeholder until the real paragraph is
 provided; until then it is skipped and must not be confused with the built
 splits.
+
+## Phase 5b: run the detector over the calibration set
+
+`run_evaluation.py` scores a reproducible STRATIFIED sample (default
+`SAMPLE_SIZE = 300`, balanced human/AI, cell-proportional across every
+(label, domain, source_model) cell) through the REAL `/detect` pipeline by
+importing the app package — `clean_text` → `chunk_text` →
+`EnsembleSignal.score` per chunk → mean aggregate. Set `SAMPLE_SIZE = 2160`
+to run the full calibration set; nothing else changes.
+
+```bash
+# Must run with the BACKEND venv: the pipeline imports the torch-based app
+# package (eval/.venv has no torch). Results land in eval/results/.
+cd ..                       # repo root
+backend/.venv/bin/python eval/run_evaluation.py       # 300-example run
+backend/.venv/bin/python eval/run_evaluation.py       # resumes from checkpoint
+EVAL_SAMPLE_SIZE=3 backend/.venv/bin/python eval/run_evaluation.py  # smoke test
+
+backend/.venv/bin/python eval/compute_metrics.py        # metrics from latest run
+backend/.venv/bin/python eval/inspect_errors.py         # worst confident errors, full text
+```
+
+- **Checkpointing:** progress appends to `eval/results/checkpoint.jsonl`
+  every 25 examples. On startup, rows already scored (matched by a stable
+  content `row_id`, not position) are skipped, so an interrupted run resumes
+  in place.
+- **Row IDs** are content hashes (`label | source_model | domain |
+  normalized_text`), so checkpointing and `inspect_errors.py`'s full-text
+  join stay valid across different sample sizes and reordered input.
+- `eval/results/` is gitignored: the run files and checkpoint contain text.
+  The distilled metric summary (no raw text) is deliberately NOT ignored, so
+  a `METRICS` file can be committed later for the portfolio writeup.
