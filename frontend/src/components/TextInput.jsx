@@ -20,15 +20,15 @@ export default function TextInput({ value, onChange, onSubmit, disabled }) {
         placeholder="Paste or type the text you want to analyze…"
         aria-label="Text to analyze"
         aria-invalid={overLimit}
-        className="w-full rounded-lg border border-gray-300 bg-white p-3 text-sm leading-relaxed text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+        className="w-full rounded-md border border-white/10 bg-panel p-3 text-sm leading-relaxed text-paper placeholder:text-mist/50 focus:border-phosphor/60 focus:outline-none focus:ring-2 focus:ring-phosphor/25"
       />
       <div className="flex items-center justify-between gap-4">
         <span
           data-testid="char-counter"
           className={
             overLimit
-              ? 'text-sm font-semibold text-red-600'
-              : 'text-sm text-gray-500'
+              ? 'font-mono text-sm font-semibold text-coral'
+              : 'font-mono text-sm text-mist/70'
           }
         >
           {value.length.toLocaleString()} / {MAX_TEXT_LENGTH.toLocaleString()}{' '}
@@ -38,7 +38,7 @@ export default function TextInput({ value, onChange, onSubmit, disabled }) {
           type="button"
           onClick={onSubmit}
           disabled={cannotSubmit}
-          className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+          className="rounded-md bg-phosphor px-5 py-2 text-sm font-semibold text-ink transition hover:bg-phosphor/90 disabled:cursor-not-allowed disabled:bg-panel disabled:text-mist/40"
         >
           {overLimit
             ? 'Over the character limit'
@@ -48,7 +48,7 @@ export default function TextInput({ value, onChange, onSubmit, disabled }) {
         </button>
       </div>
       {overLimit && (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-sm text-coral" role="alert">
           This text is {value.length - MAX_TEXT_LENGTH} characters over the{' '}
           {MAX_TEXT_LENGTH.toLocaleString()} limit. Trim it and try again.
         </p>

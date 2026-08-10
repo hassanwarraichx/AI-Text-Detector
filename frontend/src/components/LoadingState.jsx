@@ -7,24 +7,24 @@ export default function LoadingState({ elapsedSeconds }) {
   return (
     <div
       data-testid="loading-state"
-      className="rounded-lg border border-blue-200 bg-blue-50 p-4"
+      className="rounded-md border border-white/10 bg-panel p-4"
       role="status"
     >
-      <p className="flex items-center gap-2 text-sm font-semibold text-blue-900">
-        <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-blue-300 border-t-blue-900" />
+      <p className="flex items-center gap-2 text-sm font-semibold text-paper">
+        <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-phosphor/25 border-t-phosphor" />
         Analyzing…
       </p>
-      <p className="mt-1 text-sm text-blue-800">
+      <p className="mt-1 text-sm text-mist">
         This can take up to ~30 seconds for longer text — the DeBERTa
         classifier runs per chunk, and 3+ chunks each take several seconds.
       </p>
       {modelLoadHint && (
-        <p className="mt-1 text-xs text-blue-700">
+        <p className="mt-1 text-xs text-mist/70">
           On the very first request after a backend restart, the models also
           need to load (~10–15s), so expect the first job to be slower.
         </p>
       )}
-      <p className="mt-2 font-mono text-sm text-blue-900">
+      <p className="mt-2 font-mono text-sm text-phosphor">
         Elapsed: {Math.round(elapsedSeconds)}s
       </p>
     </div>

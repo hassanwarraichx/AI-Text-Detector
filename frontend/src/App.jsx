@@ -4,15 +4,16 @@ import TextInput from './components/TextInput.jsx';
 import LoadingState from './components/LoadingState.jsx';
 import HighlightedText from './components/HighlightedText.jsx';
 import BreakdownPanel from './components/BreakdownPanel.jsx';
+import ReadingGauge from './components/ReadingGauge.jsx';
 import Disclaimer from './components/Disclaimer.jsx';
 import { createDetectionJob, pollUntilDone, MAX_TEXT_LENGTH } from './lib/api.js';
 
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
 
 const LABEL_BADGE = {
-  low: 'bg-green-100 text-green-800',
-  moderate: 'bg-amber-100 text-amber-800',
-  high: 'bg-red-100 text-red-800',
+  low: 'border border-phosphor/30 bg-phosphor/10 text-phosphor',
+  moderate: 'border border-amber/40 bg-amber/10 text-amber',
+  high: 'border border-coral/40 bg-coral/10 text-coral',
 };
 
 export default function App({
@@ -115,11 +116,16 @@ export default function App({
   const busy = phase === 'submitting' || phase === 'polling';
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
+    <div className="min-h-screen bg-ink text-paper">
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
         <header>
-          <h1 className="text-2xl font-bold text-gray-900">AI Text Detector</h1>
-          <p className="mt-1 text-sm text-gray-600">
+          <p className="font-mono text-[11px] font-medium tracking-[0.24em] text-phosphor">
+            ENSEMBLE SIGNAL ANALYSIS
+          </p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-paper">
+            AI Text Detector
+          </h1>
+          <p className="mt-1 text-sm text-mist">
             Submits to a background job, then polls until the ensemble finishes.
           </p>
         </header>
@@ -138,15 +144,15 @@ export default function App({
         {error && (
           <div
             data-testid="error-banner"
-            className="rounded-lg border border-red-300 bg-red-50 p-4"
+            className="rounded-md border border-coral/40 bg-coral/10 p-4"
             role="alert"
           >
-            <p className="text-sm font-semibold text-red-800">
+            <p className="text-sm font-semibold text-coral">
               {jobId ? `Job ${jobId.slice(0, 8)}… failed` : 'Submission failed'}
             </p>
-            <p className="mt-1 text-sm text-red-800">{error}</p>
+            <p className="mt-1 text-sm text-paper">{error}</p>
             {jobId && lastStatus === null && (
-              <p className="mt-1 text-xs text-red-700">
+              <p className="mt-1 text-xs text-mist">
                 If the backend is healthy, try again — it will start a fresh job.
               </p>
             )}
@@ -154,14 +160,14 @@ export default function App({
               <button
                 type="button"
                 onClick={handleSubmit}
-                className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
+                className="rounded-md bg-coral px-4 py-2 text-sm font-semibold text-ink transition hover:bg-coral/90"
               >
                 Try again
               </button>
               <button
                 type="button"
                 onClick={reset}
-                className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-100"
+                className="rounded-md border border-coral/40 px-4 py-2 text-sm font-semibold text-coral transition hover:bg-coral/10"
               >
                 Start over
               </button>
@@ -171,36 +177,27 @@ export default function App({
 
         {phase === 'done' && result && (
           <section data-testid="results" className="flex flex-col gap-4">
-            <div className="flex items-center gap-3">
-              <span className="text-3xl font-bold">
-                {pct(result.aggregate_ai_probability)}
-              </span>
-              <span
-                className={`rounded-full px-3 py-1 text-sm font-semibold ${
-                  LABEL_BADGE[result.confidence_label] ?? 'bg-gray-100 text-gray-700'
-                }`}
-              >
-                {result.confidence_label} confidence
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3 text-xs text-gray-600">
-              <span
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: 'rgba(34, 197, 94, 0.55)' }}
-              />
-              <span>human</span>
-              <span className="flex-1">
-                {/* gradient bar matching probColor stops */}
+            <div className="rounded-md border border-white/10 bg-panel p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-mono text-[10px] font-medium tracking-[0.22em] text-mist">
+                    CALIBRATED READING
+                  </p>
+                  <p className="mt-1 font-mono text-display font-semibold text-paper">
+                    {pct(result.aggregate_ai_probability)}
+                  </p>
+                </div>
                 <span
-                  className="block h-1.5 rounded-full"
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(to right, rgb(34,197,94), rgb(245,158,11), rgb(239,68,68))',
-                  }}
-                />
-              </span>
-              <span>AI</span>
+                  className={`rounded-full px-3 py-1 font-mono text-sm font-semibold ${
+                    LABEL_BADGE[result.confidence_label] ??
+                    'border border-white/10 bg-white/5 text-mist'
+                  }`}
+                >
+                  {result.confidence_label} confidence
+                </span>
+              </div>
+
+              <ReadingGauge value={result.aggregate_ai_probability} />
             </div>
 
             <HighlightedText
@@ -222,7 +219,7 @@ export default function App({
             <button
               type="button"
               onClick={reset}
-              className="w-fit rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100"
+              className="w-fit rounded-md border border-white/10 px-4 py-2 text-sm font-semibold text-mist transition hover:bg-panel hover:text-paper"
             >
               Analyze another text
             </button>

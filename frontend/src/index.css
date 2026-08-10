@@ -1,1 +1,71 @@
 @import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+ * Instrument-panel theme (Tailwind v4 @theme tokens, CSS-based config).
+ * Named colors used throughout the app instead of the default gray/blue scale.
+ * ------------------------------------------------------------------------- */
+@theme {
+  --color-ink: #0f1720; /* page background */
+  --color-panel: #16212c; /* card / surface */
+  --color-phosphor: #5eead4; /* primary accent — human-leaning end + interactive */
+  --color-amber: #f5a623; /* moderate-confidence state */
+  --color-coral: #fb7185; /* high-AI state */
+  --color-mist: #c9d4dc; /* secondary text */
+  --color-paper: #edf2f5; /* primary text */
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Instrument readout scale: the aggregate reading is the loudest element. */
+  --text-display: 4rem;
+  --text-display--line-height: 1;
+}
+
+body {
+  background:
+    radial-gradient(1100px 700px at 50% -12%, rgb(94 234 212 / 0.07), transparent 60%),
+    var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: rgb(94 234 212 / 0.28);
+  color: var(--color-paper);
+}
+
+/* Visible keyboard focus everywhere, phosphor on dark surfaces. */
+:focus-visible {
+  outline: 2px solid var(--color-phosphor);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Segment signal-marking: a thin underline whose color (phosphor -> amber ->
+ * coral) and thickness both scale with the segment's ai_probability. The
+ * flat background wash stays (the pinned highlightStyle() contract) but the
+ * underline is the precise "marked signal" reading. The mark draws in once
+ * on mount; prefers-reduced-motion skips the draw-in and shows final state.
+ * ------------------------------------------------------------------------- */
+[data-testid="segment"] {
+  --mark-color: var(--color-phosphor);
+  --mark-width: 1px;
+  border-bottom: var(--mark-width) solid transparent;
+  animation: mark-in 500ms ease-out both;
+}
+
+@keyframes mark-in {
+  from {
+    border-bottom-color: transparent;
+  }
+  to {
+    border-bottom-color: var(--mark-color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="segment"] {
+    animation: none;
+    border-bottom-color: var(--mark-color);
+  }
+}

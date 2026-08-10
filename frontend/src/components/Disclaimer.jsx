@@ -11,10 +11,12 @@ export default function Disclaimer() {
   return (
     <aside
       data-testid="disclaimer"
-      className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+      className="rounded-md border border-amber/30 border-l-2 border-l-amber bg-amber/10 p-4 text-sm text-paper"
     >
-      <p className="font-semibold">Probabilistic estimate — not a verdict.</p>
-      <p className="mt-1">
+      <p className="font-mono text-xs font-semibold tracking-[0.08em] text-amber">
+        Probabilistic estimate — not a verdict.
+      </p>
+      <p className="mt-2 text-mist">
         Scores reflect a weighted blend of a DeBERTa classifier, GPT-2
         perplexity/burstiness, and text-statistics heuristics. The confidence
         thresholds (low &lt; 0.4, moderate 0.4–0.7, high &gt; 0.7) are now
