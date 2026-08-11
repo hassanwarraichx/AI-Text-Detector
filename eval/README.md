@@ -284,3 +284,66 @@ held_out's humans are all poetry; the genuinely hard, overlapping regime
 (where the detector actually errs — Phase 5c validation: F1 0.924, FPR 13%)
 is only observable in the calibration/validation splits, which is exactly
 where the real performance ceiling lives.
+
+## Phase 6: manual validation on fully unseen datasets (informal)
+
+Phases 5a–5e all score RAID. Phase 6 adds an informal, single-pass check on
+**two datasets the project has never used**, including a held-out frontier
+generator, so the numbers are not an artifact of one benchmark:
+
+- **HC3** (`Hello-SimpleAI/HC3`, cc-by-sa-4.0) — real human Q&A answers vs
+  ChatGPT answers, across five sources (reddit_eli5/finance/medicine/
+  open_qa/wiki_csai).
+- **OpAI-Bench** (`OpAI-Bench1/OpAI-Bench`, apache-2.0) — the **test** split,
+  whose rows are human-drafted texts that a generator then *revised* (edit
+  ops: polish/paraphrase/style/compress/expand, versions v1..v8 with
+  escalating AI-sentence coverage). We sample versions **v1..v7** so every
+  mixed row is a genuine human/AI mixture, and skew the draw toward
+  **qwen3-8b** (the requested held-out generator) with gpt-5.4 as a second
+  unseen frontier model.
+
+Three files under `eval/manual_test/` (150 rows total, all verified
+near-duplicate-free against the RAID splits, `adversarial_cases.jsonl` and
+`eval/fixtures/`):
+
+| File | n | content |
+|---|---|---|
+| `human_50.jsonl` | 50 | human HC3 answers, one per distinct question |
+| `ai_50.jsonl` | 50 | ChatGPT HC3 answers, one per distinct question |
+| `mixed_50.jsonl` | 50 | OpAI-Bench human→AI revisions (38 qwen3-8b + 12 gpt-5.4), with `mix_type`, `ai_sentence_ratio` and the dataset's per-sentence AI labels |
+
+```bash
+# 1. Build the set (raw downloads stay in /tmp/opencode/manual_test_data)
+backend/.venv/bin/python eval/build_manual_test.py
+
+# 2. Score all 150 rows through the real /detect pipeline (calibrated),
+#    checkpointed + resumable (~28 min on first run)
+backend/.venv/bin/python eval/score_manual_test.py
+
+# 3. Analyze: human-vs-AI, mixed correlation, segment-level pass (cached)
+backend/.venv/bin/python eval/evaluate_manual_test.py   # -> eval/results/manual_test_report.md
+```
+
+**Measured results** (run `manual_test_run_20260812_0109.jsonl`, 150 rows, 0 errors):
+
+- **Human vs AI (HC3):** AUROC 0.999 (raw 1.000), 91% correct at the 0.5
+  threshold (9 false positives, all well-formatted expert human answers from
+  finance/medicine/open_qa that are stylistically AI-like — honest near-misses,
+  not contamination; zero false negatives).
+- **Mixed (OpAI-Bench):** predicted probability tracks the true AI sentence
+  share — Spearman 0.390 (p=5e-3); binned means rise 0.30 → 0.28 → 0.42 →
+  0.81 across ratio quartiles. Operation medians line up with intuition
+  (style 0.971 > paraphrase 0.750 > expand 0.522 > polish 0.222 > compress
+  0.148). 23/50 mixed docs flagged AI (p>0.67), 26 human-looking, 1 ambiguous.
+- **Segment-level (30 multi-chunk mixed docs):** the detector separates the
+  AI vs human sentences *of the same document* — the AI-only sentence subset
+  scored higher than the human-only subset in 20/30 docs (Wilcoxon p=6e-3,
+  median raw diff +0.097); pooled chunk score vs chunk AI-sentence coverage
+  Spearman 0.294 (p=1e-2, n=75). Weak-to-moderate but real: the aggregate
+  does retain internal signal that a single document-level number hides.
+
+Caveats: this is an informal 150-row sanity pass (not a benchmark — HC3 and
+OpAI-Bench are not adversarial, and the segment alignment uses approximate
+character offsets). It is a portfolio check, not a claim of error-free
+performance; the honest error regime remains Phase 5c validation (F1 0.924,
+FPR 13%).
